@@ -12,8 +12,8 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -34,6 +34,34 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
             "join fetch trip.route_id route " +
             "join fetch route.origin_area_id originArea " +
             "join fetch route.destination_area_id destinationArea " +
+            "where trip.company_id.id = :companyId and trip.status in :statuses " +
+            "order by trip.departure_at desc, trip.id")
+    List<Trip> findAllByCompanyIdAndStatuses(
+            @Param("companyId") UUID companyId,
+            @Param("statuses") Collection<TripStatus> statuses
+    );
+
+    @Query("select trip.route_id.id as routeId, count(trip) as tripCount " +
+            "from Trip trip " +
+            "where trip.company_id.id = :companyId and trip.route_id.id in :routeIds " +
+            "group by trip.route_id.id")
+    List<RouteTripCountProjection> countTripsByRouteIds(
+            @Param("companyId") UUID companyId,
+            @Param("routeIds") Collection<UUID> routeIds
+    );
+
+    @Query("select count(trip) from Trip trip " +
+            "where trip.company_id.id = :companyId and trip.route_id.id = :routeId")
+    long countByCompanyIdAndRouteId(
+            @Param("companyId") UUID companyId,
+            @Param("routeId") UUID routeId
+    );
+
+    @Query("select trip from Trip trip " +
+            "join fetch trip.company_id company " +
+            "join fetch trip.route_id route " +
+            "join fetch route.origin_area_id originArea " +
+            "join fetch route.destination_area_id destinationArea " +
             "where trip.company_id.id = :companyId and trip.id = :tripId")
     Optional<Trip> findByIdAndCompanyId(
             @Param("companyId") UUID companyId,
@@ -46,6 +74,13 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
             @Param("companyId") UUID companyId,
             @Param("tripId") UUID tripId
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select trip from Trip trip where trip.id = :tripId " +
+            "and exists (select assignment.id from TripAssignment assignment " +
+            "where assignment.trip_id = trip and assignment.driver_user_id.id = :driverId)")
+    Optional<Trip> findByIdAndDriverIdForUpdate(@Param("tripId") UUID tripId,
+                                               @Param("driverId") UUID driverId);
 
     @Query("select count(trip) from Trip trip " +
             "where trip.company_id.id = :companyId and lower(trip.trip_code) = lower(:tripCode)")
@@ -63,12 +98,6 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
             @Param("tripId") UUID tripId
     );
 
-    @Query("select trip.route_id.id as routeId, count(trip) as tripCount from Trip trip " +
-            "where trip.company_id.id = :companyId and trip.route_id.id in :routeIds group by trip.route_id.id")
-    List<RouteTripCountProjection> countTripsByRouteIds(@Param("companyId") UUID companyId, @Param("routeIds") Collection<UUID> routeIds);
-    @Query("select count(trip) from Trip trip where trip.company_id.id = :companyId and trip.route_id.id = :routeId")
-    long countByCompanyIdAndRouteId(@Param("companyId") UUID companyId, @Param("routeId") UUID routeId);
-
     @Query("select trip from Trip trip " +
             "join fetch trip.company_id company " +
             "join fetch trip.route_id route " +
@@ -85,15 +114,30 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
             @Param("companyStatus") BusCompanyStatus companyStatus
     );
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select trip from Trip trip where trip.id = :tripId " +
+            "and trip.status = :tripStatus " +
+            "and trip.sales_status = :salesStatus " +
+            "and trip.company_id.status = :companyStatus")
+    Optional<Trip> findPublishedTripByIdForUpdate(
+            @Param("tripId") UUID tripId,
+            @Param("tripStatus") TripStatus tripStatus,
+            @Param("salesStatus") TripSalesStatus salesStatus,
+            @Param("companyStatus") BusCompanyStatus companyStatus
+    );
+
     @Query("select trip from Trip trip " +
             "join fetch trip.company_id company " +
             "join fetch trip.route_id route " +
-            "join fetch route.origin_area_id originArea " +
-            "join fetch route.destination_area_id destinationArea " +
+            "join fetch route.origin_area_id routeOriginArea " +
+            "join fetch route.destination_area_id routeDestinationArea " +
             "where company.status = :companyStatus " +
-            "and trip.status = :tripStatus and trip.sales_status = :salesStatus " +
-            "and originArea.id = :originAreaId and destinationArea.id = :destinationAreaId " +
-            "and trip.departure_at >= :departureDateStart and trip.departure_at < :departureDateEnd " +
+            "and trip.status = :tripStatus " +
+            "and trip.sales_status = :salesStatus " +
+            "and route.origin_area_id.id = :originAreaId " +
+            "and route.destination_area_id.id = :destinationAreaId " +
+            "and trip.departure_at >= :departureDateStart " +
+            "and trip.departure_at < :departureDateEnd " +
             "order by trip.departure_at, trip.id")
     List<Trip> searchPublishedTrips(
             @Param("originAreaId") UUID originAreaId,

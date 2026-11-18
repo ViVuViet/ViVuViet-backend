@@ -21,7 +21,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,10 +36,7 @@ public class TripSearchServiceImpl implements TripSearchService {
     @Override
     @Transactional(readOnly = true)
     public BaseResponse<List<TripResponse>> searchTrips(
-            UUID originAreaId,
-            UUID destinationAreaId,
-            LocalDate departureDate
-    ) {
+            UUID originAreaId, UUID destinationAreaId, LocalDate departureDate) {
         if (originAreaId.equals(destinationAreaId)) {
             throw badRequest("Origin and destination areas must be different");
         }
@@ -49,18 +45,13 @@ public class TripSearchServiceImpl implements TripSearchService {
 
         LocalDateTime start = departureDate.atStartOfDay();
         LocalDateTime end = departureDate.plusDays(1).atStartOfDay();
-        List<Trip> rows = tripRepository.searchPublishedTrips(
-                originAreaId,
-                destinationAreaId,
-                start,
-                end,
-                TripStatus.SCHEDULED,
-                TripSalesStatus.OPEN,
-                BusCompanyStatus.ACTIVE
-        );
+        List<TripResponse> results = tripRepository.searchPublishedTrips(
+                        originAreaId, destinationAreaId, start, end,
+                        TripStatus.SCHEDULED, TripSalesStatus.OPEN, BusCompanyStatus.ACTIVE)
+                .stream()
+                .map(tripResponseMapper::toTripResponse)
+                .toList();
 
-        List<TripResponse> results = rows.stream()
-                .map(trip -> tripResponseMapper.toTripResponse(trip)).toList();
         BaseResponse<List<TripResponse>> response = new BaseResponse<>(ApplicationCode.SUCCESS);
         response.setWsResponse(results);
         return response;
@@ -70,18 +61,10 @@ public class TripSearchServiceImpl implements TripSearchService {
     @Transactional(readOnly = true)
     public BaseResponse<TripResponse> getPublishedTrip(UUID tripId) {
         Trip trip = tripRepository.findPublishedTripById(
-                        tripId,
-                        TripStatus.SCHEDULED,
-                        TripSalesStatus.OPEN,
-                        BusCompanyStatus.ACTIVE
-                )
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Published trip was not found"
-                ));
-        TripResponse tripResponse = tripResponseMapper.toTripResponse(trip);
+                        tripId, TripStatus.SCHEDULED, TripSalesStatus.OPEN, BusCompanyStatus.ACTIVE)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Published trip was not found"));
         BaseResponse<TripResponse> response = new BaseResponse<>(ApplicationCode.SUCCESS);
-        response.setWsResponse(tripResponse);
+        response.setWsResponse(tripResponseMapper.toTripResponse(trip));
         return response;
     }
 

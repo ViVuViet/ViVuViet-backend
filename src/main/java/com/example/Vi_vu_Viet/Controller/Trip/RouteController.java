@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,7 +39,7 @@ public class RouteController {
 
     @Operation(
             summary = "Danh sách tuyến của hãng",
-            description = "Lấy danh sách tuyến và các điểm dừng mẫu thuộc hãng trong URL."
+            description = "Lấy danh sách tuyến của hãng trong URL cùng khu vực đầu và cuối mỗi tuyến."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Lấy danh sách tuyến thành công"),
@@ -78,7 +77,7 @@ public class RouteController {
 
     @Operation(
             summary = "Chi tiết tuyến",
-            description = "Lấy chi tiết tuyến và danh sách điểm dừng mẫu thuộc hãng."
+            description = "Lấy chi tiết tuyến cùng khu vực đầu và cuối tuyến."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Lấy tuyến thành công"),
